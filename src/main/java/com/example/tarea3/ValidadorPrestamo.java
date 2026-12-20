@@ -4,19 +4,39 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 public class ValidadorPrestamo {
 
-    private static final Map<String, Integer> PLAZO_MAXIMO = Map.of(
+    private static final String SEPARADOR = ",";
+    private static final String ARCHIVO_CATALOGO = "libros.csv";
+
+    private static final int POS_CODIGO_LIBRO = 0;
+    private static final int POS_RUT_USUARIO = 1;
+    private static final int POS_TIPO_USUARIO = 2;
+    private static final int POS_FECHA_PRESTAMO = 3;
+    private static final int POS_FECHA_DEVOLUCION = 4;
+
+    private static final String CAMPO_CODIGO_LIBRO = "codigo_libro";
+    private static final String CAMPO_RUT_USUARIO = "rut_usuario";
+    private static final String CAMPO_FECHA_DEVOLUCION = "fecha_devolucion";
+
+    private static final String MSG_CODIGO_NO_ENCONTRADO = "Código no encontrado en el catálogo";
+    private static final String MSG_DIGITO_VERIFICADOR_INCORRECTO = "Dígito verificador incorrecto";
+    private static final String MSG_PLAZO_EXCEDIDO =
+            "El plazo excede el máximo permitido para el tipo de usuario";
+
+    private static final Map<String, Integer> PLAZO_MAXIMO_DIAS = Map.of(
             "estudiante", 7,
             "funcionario", 10,
             "docente", 14);
@@ -30,33 +50,43 @@ public class ValidadorPrestamo {
     }
 
     public ResultadoValidacion validar(String solicitud) {
-        String[] campos = solicitud.split(",", -1);
-        List<ErrorValidacion> errores = new ArrayList<>();
+        String[] campos = solicitud.split(SEPARADOR, -1);
 
-        if (!catalogo.contains(campos[0])) {
-            errores.add(new ErrorValidacion("codigo_libro", "Código no encontrado en el catálogo"));
-        }
-
-        if (!digitoVerificadorValido(campos[1])) {
-            errores.add(new ErrorValidacion("rut_usuario", "Dígito verificador incorrecto"));
-        }
-
-        LocalDate prestamo = LocalDate.parse(campos[3]);
-        LocalDate devolucion = LocalDate.parse(campos[4]);
-        long dias = ChronoUnit.DAYS.between(prestamo, devolucion);
-        if (dias > PLAZO_MAXIMO.get(campos[2])) {
-            errores.add(new ErrorValidacion("fecha_devolucion",
-                    "El plazo excede el máximo permitido para el tipo de usuario"));
-        }
+        List<ErrorValidacion> errores = Stream.of(
+                        validarCodigoLibro(campos[POS_CODIGO_LIBRO]),
+                        validarRutUsuario(campos[POS_RUT_USUARIO]),
+                        validarFechaDevolucion(
+                                campos[POS_FECHA_DEVOLUCION],
+                                campos[POS_FECHA_PRESTAMO],
+                                campos[POS_TIPO_USUARIO]))
+                .flatMap(Optional::stream)
+                .toList();
 
         return new ResultadoValidacion(errores.isEmpty(), errores);
     }
 
-    private boolean digitoVerificadorValido(String rut) {
-        String[] partes = rut.replace(".", "").split("-");
-        String numero = partes[0];
-        char dvIngresado = partes[1].charAt(0);
+    private Optional<ErrorValidacion> validarCodigoLibro(String codigo) {
+        return errorSi(!catalogo.contains(codigo), CAMPO_CODIGO_LIBRO, MSG_CODIGO_NO_ENCONTRADO);
+    }
 
+    private Optional<ErrorValidacion> validarRutUsuario(String rut) {
+        String[] partes = rut.replace(".", "").split("-");
+        char dvIngresado = partes[1].charAt(0);
+        char dvCalculado = calcularDigitoVerificador(partes[0]);
+        return errorSi(dvIngresado != dvCalculado, CAMPO_RUT_USUARIO, MSG_DIGITO_VERIFICADOR_INCORRECTO);
+    }
+
+    private Optional<ErrorValidacion> validarFechaDevolucion(
+            String fechaDevolucion, String fechaPrestamo, String tipoUsuario) {
+        long dias = ChronoUnit.DAYS.between(LocalDate.parse(fechaPrestamo), LocalDate.parse(fechaDevolucion));
+        return errorSi(dias > PLAZO_MAXIMO_DIAS.get(tipoUsuario), CAMPO_FECHA_DEVOLUCION, MSG_PLAZO_EXCEDIDO);
+    }
+
+    private static Optional<ErrorValidacion> errorSi(boolean condicion, String campo, String mensaje) {
+        return condicion ? Optional.of(new ErrorValidacion(campo, mensaje)) : Optional.empty();
+    }
+
+    private static char calcularDigitoVerificador(String numero) {
         int suma = 0;
         int multiplicador = 2;
         for (int i = numero.length() - 1; i >= 0; i--) {
@@ -64,26 +94,25 @@ public class ValidadorPrestamo {
             multiplicador = multiplicador == 7 ? 2 : multiplicador + 1;
         }
         int resto = 11 - (suma % 11);
-        char dvCalculado = switch (resto) {
+        return switch (resto) {
             case 11 -> '0';
             case 10 -> 'K';
             default -> (char) ('0' + resto);
         };
-        return dvCalculado == dvIngresado;
     }
 
     private Set<String> cargarCatalogo() {
         Set<String> codigos = new HashSet<>();
-        InputStream entrada = getClass().getClassLoader().getResourceAsStream("libros.csv");
+        InputStream entrada = getClass().getClassLoader().getResourceAsStream(ARCHIVO_CATALOGO);
         try (BufferedReader lector = new BufferedReader(
                 new InputStreamReader(entrada, StandardCharsets.UTF_8))) {
             lector.readLine();
             String linea;
             while ((linea = lector.readLine()) != null) {
-                codigos.add(linea.split(",")[0]);
+                codigos.add(linea.split(SEPARADOR)[0]);
             }
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new UncheckedIOException(e);
         }
         return codigos;
     }
