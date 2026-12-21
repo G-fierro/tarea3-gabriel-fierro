@@ -12,6 +12,8 @@ import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ValidadorPrestamoTest {
 
@@ -27,33 +29,15 @@ class ValidadorPrestamoTest {
         validador = new ValidadorPrestamo(RELOJ_FIJO);
     }
 
-    @Test
-    @DisplayName("CP-01: estudiante con plazo de 7 días es válido")
-    void cp01_estudianteConPlazoDe7DiasEsValido() {
-        ResultadoValidacion resultado =
-                validador.validar("INF-0042,20.345.678-6,estudiante,2026-11-10,2026-11-17");
-
-        assertAll(
-                () -> assertTrue(resultado.valido()),
-                () -> assertTrue(resultado.errores().isEmpty()));
-    }
-
-    @Test
-    @DisplayName("CP-02: docente con plazo de exactamente 14 días es válido")
-    void cp02_docenteConPlazoDe14DiasEsValido() {
-        ResultadoValidacion resultado =
-                validador.validar("MAT-0107,12.345.678-5,docente,2026-12-01,2026-12-15");
-
-        assertAll(
-                () -> assertTrue(resultado.valido()),
-                () -> assertTrue(resultado.errores().isEmpty()));
-    }
-
-    @Test
-    @DisplayName("CP-03: funcionario con plazo de exactamente 10 días es válido")
-    void cp03_funcionarioConPlazoDe10DiasEsValido() {
-        ResultadoValidacion resultado =
-                validador.validar("FIS-0230,15.678.234-3,funcionario,2026-12-05,2026-12-15");
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("Solicitudes válidas dentro del plazo máximo son aceptadas")
+    @CsvSource(delimiter = '|', value = {
+        "CP-01: estudiante con plazo de 7 días es válido            | INF-0042,20.345.678-6,estudiante,2026-11-10,2026-11-17",
+        "CP-02: docente con plazo de exactamente 14 días es válido   | MAT-0107,12.345.678-5,docente,2026-12-01,2026-12-15",
+        "CP-03: funcionario con plazo de exactamente 10 días es válido | FIS-0230,15.678.234-3,funcionario,2026-12-05,2026-12-15"
+    })
+    void solicitudValidaEsAceptada(String casoDePrueba, String solicitud) {
+        ResultadoValidacion resultado = validador.validar(solicitud);
 
         assertAll(
                 () -> assertTrue(resultado.valido()),
