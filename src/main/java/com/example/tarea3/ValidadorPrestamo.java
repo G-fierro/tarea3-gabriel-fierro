@@ -9,11 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class ValidadorPrestamo {
@@ -109,18 +109,15 @@ public class ValidadorPrestamo {
     }
 
     private Set<String> cargarCatalogo() {
-        Set<String> codigos = new HashSet<>();
         InputStream entrada = getClass().getClassLoader().getResourceAsStream(ARCHIVO_CATALOGO);
         try (BufferedReader lector = new BufferedReader(
                 new InputStreamReader(entrada, StandardCharsets.UTF_8))) {
-            lector.readLine();
-            String linea;
-            while ((linea = lector.readLine()) != null) {
-                codigos.add(linea.split(SEPARADOR)[0]);
-            }
+            return lector.lines()
+                    .skip(1) // encabezado: codigo,titulo
+                    .map(linea -> linea.split(SEPARADOR)[0])
+                    .collect(Collectors.toSet());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return codigos;
     }
 }
