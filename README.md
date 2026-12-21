@@ -1,47 +1,24 @@
 # tarea3-gabriel-fierro
 
-Sistema de validación de solicitudes de préstamo de la Biblioteca Central de la Universidad de La Frontera.
+**Usuario GitHub:** G-fierro
 
-## Requisitos
+API REST que valida solicitudes de préstamo de la Biblioteca Central (Java 21, Spring Boot 4.2.1, Maven), desarrollada con TDD.
 
-- Java 21
-- Maven 3.9+ (o el wrapper incluido: `mvnw` / `mvnw.cmd`)
-
-## Ejecutar
+## Cómo ejecutar
 
 ```bash
-./mvnw spring-boot:run
+mvn spring-boot:run
 ```
 
-En Windows: `mvnw.cmd spring-boot:run`. La aplicación queda en `http://localhost:8080`.
-
-## Pruebas y cobertura
-
-```bash
-./mvnw test
-```
-
-El reporte de JaCoCo se genera en `target/site/jacoco/` (`index.html` y `jacoco.xml` para SonarQube).
-
-## Endpoint
-
-`POST /api/prestamos/validar`
-
-Recibe una solicitud con 5 campos separados por coma:
-
-```
-codigo_libro,rut_usuario,tipo_usuario,fecha_prestamo,fecha_devolucion
-```
-
-### Ejemplo con curl
+## Ejemplo de llamada con curl
 
 ```bash
 curl -X POST http://localhost:8080/api/prestamos/validar \
   -H "Content-Type: application/json" \
-  -d '{"cadena": "INF-0042,20.345.678-6,estudiante,2026-11-10,2026-11-17"}'
+  -d '{"cadena":"INF-0042,20.345.678-6,estudiante,2026-11-10,2026-11-17"}'
 ```
 
-Respuesta (HTTP 200):
+Respuesta esperada:
 
 ```json
 {
@@ -51,35 +28,23 @@ Respuesta (HTTP 200):
 }
 ```
 
-En PowerShell (Windows), usar `curl.exe` y escapar las comillas del JSON:
+## Informe SonarQube
 
-```powershell
-curl.exe -X POST http://localhost:8080/api/prestamos/validar -H "Content-Type: application/json" -d '{\"cadena\": \"INF-0042,20.345.678-6,estudiante,2026-11-10,2026-11-17\"}'
-```
+### Tabla 1: Métricas antes y después de las mejoras
 
-### Respuestas posibles
+| Métrica          | Antes | Después |
+|------------------|-------|---------|
+| Bugs             | 1     | 0       |
+| Vulnerabilidades | 0     | 0       |
+| Cobertura        | 71.6% | 71.3%   |
+| Code Smells      | 2     | 0       |
 
-| Caso | HTTP | Cuerpo |
-|---|---|---|
-| Solicitud válida | 200 | `valido: true`, `mensaje`, `timestamp` |
-| Uno o más campos inválidos | 200 | `valido: false`, `errores` (en el orden de la cadena), `timestamp` |
-| La cadena no tiene exactamente 5 campos | 400 | `valido: false`, un único error de campo `cadena`, `timestamp` |
+La cobertura baja levemente porque la regla agregada en `7167fbb` suma líneas al proyecto, mientras que el controlador, los DTOs y la configuración siguen sin pruebas. La cobertura del código nuevo es 100% y el Quality Gate "Sonar way" queda aprobado con 0 issues abiertos.
 
-Ejemplo de solicitud con errores:
+### Tabla 2: Commits de la rama feature/SonarQube
 
-```bash
-curl -X POST http://localhost:8080/api/prestamos/validar \
-  -H "Content-Type: application/json" \
-  -d '{"cadena": "INF-0042,20.345.678-9,estudiante,2026-11-10,2026-11-18"}'
-```
-
-```json
-{
-  "valido": false,
-  "errores": [
-    { "campo": "rut_usuario", "mensaje": "Dígito verificador incorrecto" },
-    { "campo": "fecha_devolucion", "mensaje": "El plazo excede el máximo permitido para el tipo de usuario" }
-  ],
-  "timestamp": "2026-12-20T10:20:00Z"
-}
-```
+| Commit    | Problema reportado por SonarQube | Cambio realizado |
+|-----------|----------------------------------|------------------|
+| `13fd383` | Code Smell (java:S5976): 3 pruebas similares en `ValidadorPrestamoTest` que deberían agruparse en una prueba parametrizada | Se reemplazaron CP-01, CP-02 y CP-03 por un único `@ParameterizedTest` con `@CsvSource`, conservando el nombre de cada caso en el reporte |
+| `92e9574` | Bug (java:S2677): el valor retornado por `readLine()` se descartaba al leer la cabecera de `libros.csv` en `ValidadorPrestamo` | Se reemplazó la lectura manual por `lector.lines().skip(1)`, que omite la cabecera de forma explícita, y `Collectors.toSet()` para armar el catálogo |
+| `7167fbb` | Code Smell (java:S1068): campo privado `clock` declarado y no utilizado en `ValidadorPrestamo` | Se usó el campo para obtener la fecha actual e implementar la regla "la fecha de préstamo no puede ser posterior a la fecha actual", con su prueba correspondiente |
