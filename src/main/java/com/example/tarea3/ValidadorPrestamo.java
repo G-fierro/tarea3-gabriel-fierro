@@ -18,8 +18,11 @@ import java.util.stream.Stream;
 
 public class ValidadorPrestamo {
 
+    public static final String CAMPO_CADENA = "cadena";
+
     private static final String SEPARADOR = ",";
     private static final String ARCHIVO_CATALOGO = "libros.csv";
+    private static final int CANTIDAD_CAMPOS = 5;
 
     private static final int POS_CODIGO_LIBRO = 0;
     private static final int POS_RUT_USUARIO = 1;
@@ -31,6 +34,7 @@ public class ValidadorPrestamo {
     private static final String CAMPO_RUT_USUARIO = "rut_usuario";
     private static final String CAMPO_FECHA_DEVOLUCION = "fecha_devolucion";
 
+    private static final String MSG_CANTIDAD_CAMPOS = "La cadena debe contener exactamente 5 campos";
     private static final String MSG_CODIGO_NO_ENCONTRADO = "Código no encontrado en el catálogo";
     private static final String MSG_DIGITO_VERIFICADOR_INCORRECTO = "Dígito verificador incorrecto";
     private static final String MSG_PLAZO_EXCEDIDO =
@@ -50,7 +54,10 @@ public class ValidadorPrestamo {
     }
 
     public ResultadoValidacion validar(String solicitud) {
-        String[] campos = solicitud.split(SEPARADOR, -1);
+        String[] campos = solicitud == null ? new String[0] : solicitud.split(SEPARADOR, -1);
+        if (campos.length != CANTIDAD_CAMPOS) {
+            return new ResultadoValidacion(false, List.of(new ErrorValidacion(CAMPO_CADENA, MSG_CANTIDAD_CAMPOS)));
+        }
 
         List<ErrorValidacion> errores = Stream.of(
                         validarCodigoLibro(campos[POS_CODIGO_LIBRO]),
