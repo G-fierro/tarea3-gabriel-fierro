@@ -32,11 +32,14 @@ public class ValidadorPrestamo {
 
     private static final String CAMPO_CODIGO_LIBRO = "codigo_libro";
     private static final String CAMPO_RUT_USUARIO = "rut_usuario";
+    private static final String CAMPO_FECHA_PRESTAMO = "fecha_prestamo";
     private static final String CAMPO_FECHA_DEVOLUCION = "fecha_devolucion";
 
     private static final String MSG_CANTIDAD_CAMPOS = "La cadena debe contener exactamente 5 campos";
     private static final String MSG_CODIGO_NO_ENCONTRADO = "Código no encontrado en el catálogo";
     private static final String MSG_DIGITO_VERIFICADOR_INCORRECTO = "Dígito verificador incorrecto";
+    private static final String MSG_PRESTAMO_POSTERIOR_A_HOY =
+            "La fecha de préstamo no puede ser posterior a la fecha actual";
     private static final String MSG_PLAZO_EXCEDIDO =
             "El plazo excede el máximo permitido para el tipo de usuario";
 
@@ -62,6 +65,7 @@ public class ValidadorPrestamo {
         List<ErrorValidacion> errores = Stream.of(
                         validarCodigoLibro(campos[POS_CODIGO_LIBRO]),
                         validarRutUsuario(campos[POS_RUT_USUARIO]),
+                        validarFechaPrestamo(campos[POS_FECHA_PRESTAMO]),
                         validarFechaDevolucion(
                                 campos[POS_FECHA_DEVOLUCION],
                                 campos[POS_FECHA_PRESTAMO],
@@ -81,6 +85,11 @@ public class ValidadorPrestamo {
         char dvIngresado = partes[1].charAt(0);
         char dvCalculado = calcularDigitoVerificador(partes[0]);
         return errorSi(dvIngresado != dvCalculado, CAMPO_RUT_USUARIO, MSG_DIGITO_VERIFICADOR_INCORRECTO);
+    }
+
+    private Optional<ErrorValidacion> validarFechaPrestamo(String fechaPrestamo) {
+        boolean posteriorAHoy = LocalDate.parse(fechaPrestamo).isAfter(LocalDate.now(clock));
+        return errorSi(posteriorAHoy, CAMPO_FECHA_PRESTAMO, MSG_PRESTAMO_POSTERIOR_A_HOY);
     }
 
     private Optional<ErrorValidacion> validarFechaDevolucion(

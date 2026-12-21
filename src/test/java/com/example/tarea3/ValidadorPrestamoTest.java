@@ -88,4 +88,20 @@ class ValidadorPrestamoTest {
                         "Código no encontrado en el catálogo",
                         resultado.errores().get(0).mensaje()));
     }
+
+    @Test
+    @DisplayName("Fecha de préstamo posterior a la fecha actual es rechazada")
+    void fechaPrestamoPosteriorAHoyEsRechazada() {
+        // El reloj fijo marca 2026-12-20; el préstamo es del día siguiente.
+        ResultadoValidacion resultado =
+                validador.validar("INF-0042,20.345.678-6,estudiante,2026-12-21,2026-12-25");
+
+        assertAll(
+                () -> assertFalse(resultado.valido()),
+                () -> assertEquals(1, resultado.errores().size()),
+                () -> assertEquals("fecha_prestamo", resultado.errores().get(0).campo()),
+                () -> assertEquals(
+                        "La fecha de préstamo no puede ser posterior a la fecha actual",
+                        resultado.errores().get(0).mensaje()));
+    }
 }
